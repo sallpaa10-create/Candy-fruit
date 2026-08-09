@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Candy Fruit 🍬</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #ffd6ec, #d9f4ff);
+    padding: 18px;
+    color: #4a3150;
+}
+
+.game {
+    width: min(520px, 100%);
+    background: white;
+    border-radius: 28px;
+    padding: 20px;
+    box-shadow: 0 15px 40px #8d5a8d35;
+}
+
+h1 {
+    text-align: center;
+    font-size: 34px;
+}
+
+.sub {
+    text-align: center;
+    color: #8a6a87;
+    margin: 5px 0 16px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.stat {
+    background: #fff0f8;
+    border-radius: 16px;
+    text-align: center;
+    padding: 10px;
+}
+
+.stat b {
+    display: block;
+    font-size: 22px;
+    color: #db4d91;
+}
+
+.stat span {
+    font-size: 12px;
+}
+
+#board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    background: #f6c5df;
+    padding: 8px;
+    border-radius: 20px;
+}
+
+.cell {
+    aspect-ratio: 1;
+    border: none;
+    border-radius: 13px;
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(23px, 7vw, 39px);
+    cursor: pointer;
+    transition: 0.12s;
+}
+
+.cell:hover {
+    transform: scale(1.05);
+}
+
+.cell.selected {
+    outline: 4px solid #ffd24d;
+    transform: scale(1.08);
+}
+
+.cell.pop {
+    animation: pop 0.25s ease;
+}
+
+@keyframes pop {
+    50% {
+        transform: scale(1.3);
+        opacity: 0.3;
+    }
+
+    100% {
+        transform: scale(0);
+        opacity: 0;
+    }
+}
+
+.controls {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.action {
+    flex: 1;
+    border: none;
+    border-radius: 14px;
+    padding: 12px;
+    font-weight: bold;
+    font-size: 15px;
+    cursor: pointer;
+    background: #db4d91;
+    color: white;
+}
+
+.secondary {
+    background: #7b72e9;
+}
+
+#message {
+    text-align: center;
+    min-height: 24px;
+    margin-top: 12px;
+    font-weight: bold;
+    color: #9a4f84;
+}
+
+.instructions {
+    text-align: center;
+    font-size: 13px;
+    color: #88718a;
+    margin-top: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+    <h1>🍬 Candy Fruit</h1>
+
+    <p class="sub">
+        Cocokkan 3 buah atau lebih!
+    </p>
+
+    <div class="stats">
+
+        <div class="stat">
+            <b id="score">0</b>
+            <span>SKOR</span>
+        </div>
+
+        <div class="stat">
+            <b id="moves">30</b>
+            <span>LANGKAH</span>
+        </div>
+
+        <div class="stat">
+            <b id="level">1</b>
+            <span>LEVEL</span>
+        </div>
+
+    </div>
+
+    <div id="board"></div>
+
+    <div id="message">
+        Pilih dua buah yang bersebelahan 🍓
+    </div>
+
+    <div class="controls">
+
+        <button class="action" onclick="restart()">
+            🔄 Mulai Lagi
+        </button>
+
+        <button class="action secondary" onclick="shuffle()">
+            🔀 Acak
+        </button>
+
+    </div>
+
+    <p class="instructions">
+        Klik/tap dua buah yang bersebelahan untuk menukarnya.
+    </p>
+
+</div>
+
+
+<script>
+
+const SIZE = 8;
+
+const fruits = [
+    "🍓",
+    "🍊",
+    "🍇",
+    "🍎",
+    "🍉",
+    "🍍",
+    "🥝"
+];
+
+let board = [];
+
+let selected = null;
+
+let score = 0;
+
+let moves = 30;
+
+let level = 1;
+
+let busy = false;
+
+
+/* Membuat papan */
+
+function createBoard() {
+
+    board = Array.from(
+        { length: SIZE * SIZE },
+        () => fruits[Math.floor(Math.random() * fruits.length)]
+    );
+
+}
+
+
+/* Menampilkan papan */
+
+function render() {
+
+    const boardElement =
+        document.getElementById("board");
+
+    boardElement.innerHTML = "";
+
+    board.forEach((fruit, index) => {
+
+        const button =
+            document.createElement("button");
+
+        button.className = "cell";
+
+        button.textContent = fruit;
+
+        if (selected === index) {
+            button.classList.add("selected");
+        }
+
+        button.onclick = () => clickCell(index);
+
+        boardElement.appendChild(button);
+
+    });
+
+    document.getElementById("score").textContent = score;
+
+    document.getElementById("moves").textContent = moves;
+
+    document.getElementById("level").textContent = level;
+
+}
+
+
+/* Mengecek apakah dua posisi bersebelahan */
+
+function adjacent(a, b) {
+
+    const rowA = Math.floor(a / SIZE);
+
+    const colA = a % SIZE;
+
+    const rowB = Math.floor(b / SIZE);
+
+    const colB = b % SIZE;
+
+    return Math.abs(rowA - rowB)
+        + Math.abs(colA - colB) === 1;
+
+}
+
+
+/* Saat buah diklik */
+
+async function clickCell(index) {
+
+    if (busy || moves <= 0) {
+        return;
+    }
+
+    if (selected === null) {
+
+        selected = index;
+
+        render();
+
+        return;
+    }
+
+    if (selected === index) {
+
+        selected = null;
+
+        render();
+
+        return;
+    }
+
+    if (!adjacent(selected, index)) {
+
+        selected = index;
+
+        render();
+
+        return;
+    }
+
+    busy = true;
+
+    const first = selected;
+
+    const second = index;
+
+    /* Tukar buah */
+
+    [
+        board[first],
+        board[second]
+    ] = [
+        board[second],
+        board[first]
+    ];
+
+    selected = null;
+
+    render();
+
+    await wait(150);
+
+    const matches = findMatches();
+
+    if (matches.length === 0) {
+
+        /* Jika tidak cocok, kembalikan */
+
+        [
+            board[first],
+            board[second]
+        ] = [
+            board[second],
+            board[first]
+        ];
+
+        document.getElementById("message").textContent =
+            "Tidak cocok! Coba lagi 😊";
+
+    } else {
+
+        moves--;
+
+        await clearMatches(matches);
+
+        await refill();
+
+        level =
+            Math.min(
+                20,
+                1 + Math.floor(score / 500)
+            );
+
+        document.getElementById("message").textContent =
+            "Mantap! 🎉";
+    }
+
+    render();
+
+    busy = false;
+
+    checkEnd();
+}
+
+
+/* Mencari kombinasi buah */
+
+function findMatches() {
+
+    const matches = new Set();
+
+    /* Horizontal */
+
+    for (let row = 0; row < SIZE; row++) {
+
+        for (let col = 0; col < SIZE - 2; col++) {
+
+            const index =
+                row * SIZE + col;
+
+            if (
+                board[index] !== null &&
+                board[index] === board[index + 1] &&
+                board[index] === board[index + 2]
+            ) {
+
+                matches.add(index);
+                matches.add(index + 1);
+                matches.add(index + 2);
+
+            }
+
+        }
+
+    }
+
+
+    /* Vertikal */
+
+    for (let col = 0; col < SIZE; col++) {
+
+        for (let row = 0; row < SIZE - 2; row++) {
+
+            const index =
+                row * SIZE + col;
+
+            if (
+                board[index] !== null &&
+                board[index] === board[index + SIZE] &&
+                board[index] === board[index + SIZE * 2]
+            ) {
+
+                matches.add(index);
+                matches.add(index + SIZE);
+                matches.add(index + SIZE * 2);
+
+            }
+
+        }
+
+    }
+
+    return [...matches];
+}
+
+
+/* Menghapus buah */
+
+function clearMatches(matches) {
+
+    return new Promise(resolve => {
+
+        const cells =
+            document.querySelectorAll(".cell");
+
+        matches.forEach(index => {
+
+            if (cells[index]) {
+
+                cells[index].classList.add("pop");
+
+            }
+
+        });
+
+        score += matches.length * 20;
+
+        setTimeout(() => {
+
+            matches.forEach(index => {
+
+                board[index] = null;
+
+            });
+
+            resolve();
+
+        }, 250);
+
+    });
+
+}
+
+
+/* Mengisi kembali papan */
+
+async function refill() {
+
+    for (let i = 0; i < board.length; i++) {
+
+        if (board[i] === null) {
+
+            board[i] =
+                fruits[
+                    Math.floor(
+                        Math.random() * fruits.length
+                    )
+                ];
+
+        }
+
+    }
+
+    render();
+
+    await wait(150);
+
+    const matches = findMatches();
+
+    if (matches.length > 0) {
+
+        await clearMatches(matches);
+
+        await refill();
+
+    }
+
+}
+
+
+/* Mengacak buah */
+
+function shuffle() {
+
+    if (busy || moves <= 0) {
+        return;
+    }
+
+    board.sort(() => Math.random() - 0.5);
+
+    selected = null;
+
+    render();
+
+    document.getElementById("message").textContent =
+        "Buah sudah diacak 🔀";
+
+}
+
+
+/* Restart */
+
+function restart() {
+
+    score = 0;
+
+    moves = 30;
+
+    level = 1;
+
+    selected = null;
+
+    busy = false;
+
+    createBoard();
+
+    render();
+
+    document.getElementById("message").textContent =
+        "Pilih dua buah yang bersebelahan 🍓";
+
+}
+
+
+/* Mengecek permainan selesai */
+
+function checkEnd() {
+
+    if (moves <= 0) {
+
+        document.getElementById("message").textContent =
+            "🎉 Permainan selesai! Skor kamu: " + score;
+
+    }
+
+}
+
+
+/* Delay */
+
+function wait(milliseconds) {
+
+    return new Promise(
+        resolve => setTimeout(resolve, milliseconds)
+    );
+
+}
+
+
+/* Mulai game */
+
+restart();
+
+</script>
+
+</body>
+</html>
